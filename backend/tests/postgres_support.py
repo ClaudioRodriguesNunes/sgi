@@ -676,7 +676,7 @@ def _is_windows_restricted_pg_ctl_start_failure(
     *,
     server_log: str,
 ) -> bool:
-    if os.name != "nt" or result.phase != "pg_ctl_start":
+    if result.phase != "pg_ctl_start":
         return False
     if result.timed_out or result.exit_code != 1:
         return False

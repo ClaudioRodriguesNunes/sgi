@@ -178,14 +178,15 @@ def _normalized_data_directory(value: str, *, field: str) -> str:
 def _decode_postgres_path_hex(value: Any) -> str:
     try:
         raw = bytes.fromhex(str(value or ""))
-        # PostgreSQL on Windows may expose the native data-directory bytes
-        # using the active Windows code page rather than UTF-8.
-        for encoding in ("mbcs", "utf-8"):
+        # PostgreSQL clusters created by the test support use UTF-8. Windows
+        # servers may expose a native path through the active code page.
+        encodings = ("mbcs", "utf-8") if os.name == "nt" else ("utf-8",)
+        for encoding in encodings:
             try:
                 return raw.decode(encoding)
-            except UnicodeDecodeError:
+            except (LookupError, UnicodeDecodeError):
                 continue
-        raise UnicodeDecodeError("mbcs/utf-8", raw, 0, len(raw), "invalid path encoding")
+        raise UnicodeDecodeError("postgres-data-directory", raw, 0, len(raw), "invalid path encoding")
     except (TypeError, ValueError, UnicodeError) as exc:
         raise ReconciliationError(
             "Effective PostgreSQL data directory could not be decoded safely."

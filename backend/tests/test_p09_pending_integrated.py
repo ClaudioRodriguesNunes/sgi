@@ -445,7 +445,7 @@ class P09ExportReauthorizationTests(unittest.TestCase):
             connection.execute(
                 """
                 UPDATE sgi_validator_courses
-                SET active=FALSE, valid_to=NOW() - INTERVAL '1 second', updated_at=NOW()
+                SET active=FALSE, valid_to=NOW(), updated_at=NOW()
                 WHERE user_id=%s AND course_id='curso-ciencia-computacao'
                 """,
                 (self.validator.user_id,),
@@ -569,7 +569,7 @@ class P09ExportReauthorizationTests(unittest.TestCase):
             self.assertEqual(client.get(f"/academic/reports/exports/{task_id}/download").status_code, 200)
             with psycopg.connect(self.cluster.dsn) as connection:
                 connection.execute(
-                    "UPDATE sgi_validator_courses SET valid_to=NOW() - INTERVAL '1 second', updated_at=NOW() WHERE user_id=%s AND course_id='curso-ciencia-computacao'",
+                    "UPDATE sgi_validator_courses SET valid_to=NOW() - INTERVAL '1 second', updated_at=NOW() - INTERVAL '2 seconds' WHERE user_id=%s AND course_id='curso-ciencia-computacao'",
                     (self.validator.user_id,),
                 )
                 connection.commit()

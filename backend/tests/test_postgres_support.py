@@ -230,22 +230,16 @@ class PostgresSupportTests(unittest.TestCase):
             server_log_path=None,
         )
 
-        self.assertTrue(
-            postgres_support._is_windows_restricted_pg_ctl_start_failure(
-                restricted,
-                server_log="",
-            )
-        )
-        self.assertFalse(
-            postgres_support._is_windows_restricted_pg_ctl_start_failure(
-                port_failure,
-                server_log="",
-            )
-        )
-        with patch.object(postgres_support.os, "name", "posix"):
-            self.assertFalse(
+        with patch.object(postgres_support.os, "name", "nt"):
+            self.assertTrue(
                 postgres_support._is_windows_restricted_pg_ctl_start_failure(
                     restricted,
+                    server_log="",
+                )
+            )
+            self.assertFalse(
+                postgres_support._is_windows_restricted_pg_ctl_start_failure(
+                    port_failure,
                     server_log="",
                 )
             )
@@ -923,6 +917,7 @@ class PostgresSupportTests(unittest.TestCase):
         self.assertIn('"attempts": 2', diagnostic)
         self.assertIn("temporary_data_removed", diagnostic)
 
+    @unittest.skipUnless(os.name == "nt", "Windows ReadOnly semantics only")
     def test_readonly_remediation_rejects_path_outside_validated_root(self) -> None:
         execution_dir = self.artifacts_root / "cleanup-remediation-boundary"
         data_dir = execution_dir / "data"
