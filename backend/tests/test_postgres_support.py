@@ -466,7 +466,7 @@ class PostgresSupportTests(unittest.TestCase):
                     encoding="utf-8",
                 )
                 connection.execute.return_value.fetchone.return_value = (
-                    str(data_dir.resolve()).encode("mbcs").hex(),
+                    str(data_dir.resolve()).encode("utf-8").hex(),
                     "synthetic-system-identifier",
                 )
             exit_code = 3 if phase == "post_stop_status" else 0
@@ -532,7 +532,7 @@ class PostgresSupportTests(unittest.TestCase):
                     encoding="utf-8",
                 )
                 connection.execute.return_value.fetchone.return_value = (
-                    str(data_dir.resolve()).encode("mbcs").hex(),
+                    str(data_dir.resolve()).encode("utf-8").hex(),
                     "synthetic-system-identifier",
                 )
             if phase == "pg_ctl_start":

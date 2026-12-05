@@ -1407,7 +1407,9 @@ class PostgresTestCluster:
                     classification="SERVER_IDENTITY",
                     execution_dir=execution_dir,
                 )
-            effective_data_dir = Path(bytes.fromhex(str(identity_row[0])).decode("mbcs")).resolve()
+            # PostgreSQL emits text values using the cluster encoding selected by
+            # initdb above (UTF-8), independently of the host platform.
+            effective_data_dir = Path(bytes.fromhex(str(identity_row[0])).decode("utf-8")).resolve()
             if effective_data_dir != data_dir.resolve():
                 raise PostgresTestSupportError(
                     "Disposable PostgreSQL reported a data directory different from the started cluster.",
