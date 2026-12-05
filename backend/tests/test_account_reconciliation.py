@@ -572,7 +572,10 @@ class AccountReconciliationP08Tests(unittest.TestCase):
         self.assertEqual(accepted["database_name"], authorization.database_name)
         self.assertEqual(accepted["port"], authorization.port)
         plan = self._plan()
-        self.assertEqual(plan["target"]["data_directory"], str(Path(authorization.data_dir).resolve()).lower())
+        expected_data_directory = str(Path(authorization.data_dir).resolve())
+        if os.name == "nt":
+            expected_data_directory = expected_data_directory.lower()
+        self.assertEqual(plan["target"]["data_directory"], expected_data_directory)
         self.assertEqual(
             plan["target"]["cluster_system_identifier"],
             authorization.cluster_system_identifier,
@@ -598,13 +601,13 @@ class AccountReconciliationP08Tests(unittest.TestCase):
             "server_address": "127.0.0.1",
             "server_port": authorization.port,
             "postmaster_start_time": datetime.now(UTC),
-            "data_directory_hex": authorization.data_dir.encode("mbcs").hex(),
+            "data_directory_hex": authorization.data_dir.encode("utf-8").hex(),
             "cluster_system_identifier": authorization.cluster_system_identifier,
             "server_version": "PostgreSQL 16 synthetic",
         }
         cases = (
             ("non-loopback effective address", {"server_address": "192.0.2.10"}, "server address is not loopback"),
-            ("divergent effective data directory", {"data_directory_hex": "F:/not-the-authorized-cluster/data".encode("mbcs").hex()}, "data directory does not match"),
+            ("divergent effective data directory", {"data_directory_hex": "F:/not-the-authorized-cluster/data".encode("utf-8").hex()}, "data directory does not match"),
             ("divergent effective identity", {"cluster_system_identifier": "different-system"}, "cluster identity does not match"),
             ("unprovable effective identity", {"cluster_system_identifier": None}, "identity could not be proven"),
         )
