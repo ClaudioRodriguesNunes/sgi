@@ -80,6 +80,7 @@ temp/
 /publish-sgi-release.ps1
 /SGI-pos-check-publicacao.ps1
 /.codex/
+/.git-historico/
 /.idea/
 /frontend/test-results/
 /AGENTS.md
