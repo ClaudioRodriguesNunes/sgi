@@ -1,0 +1,124 @@
+# =========================
+# SGI - .gitignore
+# =========================
+
+# Node / Next.js
+node_modules/
+frontend/node_modules/
+.next/
+frontend/.next/
+out/
+dist/
+build/
+coverage/
+
+# Logs
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+# Environment files
+.env
+.env.*
+!.env.example
+.venv/
+
+# TypeScript / cache
+*.tsbuildinfo
+
+# Python
+__pycache__/
+*.py[cod]
+*.pyo
+*.pyd
+.venv/
+venv/
+env/
+ENV/
+.python-version
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# FastAPI / app local artifacts
+*.sqlite3
+
+# OS / editor
+.DS_Store
+Thumbs.db
+desktop.ini
+
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# Temporary files
+tmp/
+temp/
+*.tmp
+/var/test-postgres/
+/var/config/*.local.json
+/var/rtk/
+
+# Build / generated artifacts
+*.pid
+*.seed
+
+# Local package lock generated during validation if the team prefers not to version it
+# Remover esta linha se decidirem versionar package-lock.json do frontend
+# frontend/package-lock.json
+
+# SGI - apenas sistema no GitHub (G3, 2026-11-05)
+/docs/
+/var/
+/scripts/
+/.codex/
+/.idea/
+/frontend/test-results/
+/AGENTS.md
+/Documento de Requisitos e Arquitetura do Sistema de Gestão de Atividades Complementares.pdf
+/arvore_projeto.txt
+/diagnostico-B1-ADM-08.md
+/diagnostico-postgres-sgi.txt
+/diagnostico-postgresql-testes.txt
+/gerar_arvore.exe
+/iniciar_backend.bat
+/iniciar_frontend.bat
+/metricasRTK.cmd
+/package-lock.json
+
+# G10.2 - regras complementares
+
+# Python - coverage, packaging and test artifacts
+.coverage
+.coverage.*
+htmlcov/
+.hypothesis/
+.tox/
+.nox/
+*.egg-info/
+.eggs/
+
+# Frontend - additional generated test artifacts
+playwright-report/
+blob-report/
+test-results/
+.vite/
+.vitest/
+
+# Local environment and credentials
+.envrc
+*.env
+*.pem
+*.p12
+*.pfx
+*.jks
+
+# PostgreSQL - local dumps and credentials
+.pgpass
+*.pgdump
+*.dump
+*.sql.gz
