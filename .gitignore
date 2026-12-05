@@ -23,6 +23,7 @@ pnpm-debug.log*
 .env
 .env.*
 !.env.example
+.docker-compose.override.yml
 .venv/
 
 # TypeScript / cache
