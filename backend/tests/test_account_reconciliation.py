@@ -572,7 +572,10 @@ class AccountReconciliationP08Tests(unittest.TestCase):
         self.assertEqual(accepted["database_name"], authorization.database_name)
         self.assertEqual(accepted["port"], authorization.port)
         plan = self._plan()
-        self.assertEqual(plan["target"]["data_directory"], str(Path(authorization.data_dir).resolve()).lower())
+        expected_data_directory = str(Path(authorization.data_dir).resolve())
+        if os.name == "nt":
+            expected_data_directory = expected_data_directory.lower()
+        self.assertEqual(plan["target"]["data_directory"], expected_data_directory)
         self.assertEqual(
             plan["target"]["cluster_system_identifier"],
             authorization.cluster_system_identifier,
