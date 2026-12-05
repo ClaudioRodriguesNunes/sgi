@@ -75,6 +75,10 @@ temp/
 /docs/
 /var/
 /scripts/
+/prepare-https-certificate.ps1
+/prepare-nginx-candidate.ps1
+/publish-sgi-release.ps1
+/SGI-pos-check-publicacao.ps1
 /.codex/
 /.idea/
 /frontend/test-results/
