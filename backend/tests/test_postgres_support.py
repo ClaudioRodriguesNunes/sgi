@@ -193,6 +193,7 @@ class PostgresSupportTests(unittest.TestCase):
             self.bin_dir,
             Path("F:/temporary/data"),
             55432,
+            Path("F:/temporary/socket"),
         )
 
         self.assertEqual(
@@ -205,6 +206,8 @@ class PostgresSupportTests(unittest.TestCase):
                 "127.0.0.1",
                 "-p",
                 "55432",
+                "-k",
+                str(Path("F:/temporary/socket")),
             ],
         )
 
@@ -274,6 +277,7 @@ class PostgresSupportTests(unittest.TestCase):
                 bin_dir=self.bin_dir,
                 data_dir=execution_dir / "data",
                 port=55432,
+                socket_dir=execution_dir / "socket",
                 recorder=recorder,
                 execution_dir=execution_dir,
                 server_log_path=server_log,
@@ -308,6 +312,7 @@ class PostgresSupportTests(unittest.TestCase):
                 bin_dir=self.bin_dir,
                 data_dir=execution_dir / "data",
                 port=55432,
+                socket_dir=execution_dir / "socket",
                 recorder=recorder,
                 execution_dir=execution_dir,
                 server_log_path=server_log,
@@ -326,6 +331,7 @@ class PostgresSupportTests(unittest.TestCase):
                     bin_dir=self.bin_dir,
                     data_dir=execution_dir / "data",
                     port=55432,
+                    socket_dir=execution_dir / "socket",
                     recorder=recorder,
                     execution_dir=execution_dir,
                     server_log_path=server_log,

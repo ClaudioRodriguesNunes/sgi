@@ -307,7 +307,12 @@ def _resolve_executable(bin_dir: Path, name: str) -> Path | None:
     return next((candidate.resolve() for candidate in candidates if candidate.is_file()), None)
 
 
-def _postgres_direct_command(bin_dir: Path, data_dir: Path, port: int) -> list[str]:
+def _postgres_direct_command(
+    bin_dir: Path,
+    data_dir: Path,
+    port: int,
+    socket_dir: Path,
+) -> list[str]:
     executable = _resolve_executable(bin_dir, "postgres")
     if executable is None:
         raise PostgresBinariesUnavailable(
@@ -322,6 +327,8 @@ def _postgres_direct_command(bin_dir: Path, data_dir: Path, port: int) -> list[s
         "127.0.0.1",
         "-p",
         str(port),
+        "-k",
+        str(socket_dir),
     ]
 
 
@@ -693,11 +700,12 @@ def _start_direct_postgres(
     bin_dir: Path,
     data_dir: Path,
     port: int,
+    socket_dir: Path,
     recorder: _DiagnosticRecorder,
     execution_dir: Path,
     server_log_path: Path,
 ) -> _DirectPostgresProcess:
-    command = _postgres_direct_command(bin_dir, data_dir, port)
+    command = _postgres_direct_command(bin_dir, data_dir, port, socket_dir)
     stdout_path = execution_dir / "postgres.stdout.log"
     stdout_handle = stdout_path.open("w", encoding="utf-8", newline="\n")
     stderr_handle = server_log_path.open("a", encoding="utf-8", newline="\n")
@@ -760,12 +768,13 @@ def _wait_for_direct_postgres_ready(
     bin_dir: Path,
     data_dir: Path,
     port: int,
+    socket_dir: Path,
     recorder: _DiagnosticRecorder,
     execution_dir: Path,
     server_log_path: Path,
     timeout_seconds: float = 45,
 ) -> None:
-    command = _postgres_direct_command(bin_dir, data_dir, port)
+    command = _postgres_direct_command(bin_dir, data_dir, port, socket_dir)
     started_at = _utc_now()
     deadline = time.monotonic() + timeout_seconds
     attempts = 0
@@ -1162,12 +1171,14 @@ class PostgresTestCluster:
         recorder: _DiagnosticRecorder,
     ) -> "PostgresTestCluster":
         data_dir = execution_dir / "data"
+        socket_dir = execution_dir / "socket"
         server_log_path = execution_dir / "server.log"
         try:
             server_log_path.touch(exist_ok=False)
+            socket_dir.mkdir()
         except OSError as exc:
             raise _filesystem_support_error(
-                operation="create_server_log",
+                operation="create_temporary_cluster_paths",
                 exc=exc,
                 recorder=recorder,
                 execution_dir=execution_dir,
@@ -1195,6 +1206,7 @@ class PostgresTestCluster:
             initdb_executable=str(initdb),
             pg_ctl_executable=str(pg_ctl),
             data_dir=str(data_dir),
+            socket_dir=str(socket_dir),
             server_log_path=str(server_log_path),
         )
 
@@ -1304,7 +1316,7 @@ class PostgresTestCluster:
                         "-l",
                         str(server_log_path),
                         "-o",
-                        f"-p {port} -h 127.0.0.1",
+                        f"-p {port} -h 127.0.0.1 -k {socket_dir}",
                         "-t",
                         "30",
                         "-w",
@@ -1352,6 +1364,7 @@ class PostgresTestCluster:
                     bin_dir=bin_dir,
                     data_dir=data_dir,
                     port=port,
+                    socket_dir=socket_dir,
                     recorder=recorder,
                     execution_dir=execution_dir,
                     server_log_path=server_log_path,
@@ -1365,6 +1378,7 @@ class PostgresTestCluster:
                     bin_dir=bin_dir,
                     data_dir=data_dir,
                     port=port,
+                    socket_dir=socket_dir,
                     recorder=recorder,
                     execution_dir=execution_dir,
                     server_log_path=server_log_path,
