@@ -35,6 +35,7 @@ read_value() {
 validate_digest_image() { [[ $1 =~ ^ghcr\.io/[a-z0-9._/-]+@sha256:[0-9a-f]{64}$ ]] || { printf 'non-immutable GHCR image: %s\n' "$1" >&2; exit 65; }; }
 validate_absolute_directory() { [[ $1 == /* && -d $1 && ! -L $1 ]] || { printf 'unsafe or absent directory: %s\n' "$1" >&2; exit 65; }; }
 require_inactive() { ! systemctl is-active --quiet "$1" || { printf 'native service still active: %s\n' "$1" >&2; exit 75; }; }
+require_not_enabled() { ! systemctl is-enabled --quiet "$1" || { printf 'native service remains enabled: %s\n' "$1" >&2; exit 75; }; }
 
 export SGI_API_IMAGE=$(read_value SGI_API_IMAGE)
 export SGI_WORKER_IMAGE=$(read_value SGI_WORKER_IMAGE)
@@ -76,6 +77,8 @@ timestamp=$(date -u +%Y%m%dT%H%M%SZ); backup="$SGI_BACKUP_DIR/$timestamp"; mkdir
 systemctl stop sgi-worker.service sgi-api.service sgi-web.service
 require_inactive sgi-worker.service; require_inactive sgi-api.service; require_inactive sgi-web.service
 stage=backup
+systemctl disable sgi-worker.service sgi-api.service sgi-web.service
+require_not_enabled sgi-worker.service; require_not_enabled sgi-api.service; require_not_enabled sgi-web.service
 safe_stop() { docker compose -f "$compose_file" --env-file "$release_file" stop api api-proxy worker frontend 2>/dev/null || true; }
 on_error() {
   safe_stop
