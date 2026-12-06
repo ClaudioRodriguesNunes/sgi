@@ -76,7 +76,7 @@ timestamp=$(date -u +%Y%m%dT%H%M%SZ); backup="$SGI_BACKUP_DIR/$timestamp"; mkdir
 systemctl stop sgi-worker.service sgi-api.service sgi-web.service
 require_inactive sgi-worker.service; require_inactive sgi-api.service; require_inactive sgi-web.service
 stage=backup
-safe_stop() { docker compose -f "$compose_file" --env-file "$release_file" stop api worker frontend 2>/dev/null || true; }
+safe_stop() { docker compose -f "$compose_file" --env-file "$release_file" stop api api-proxy worker frontend 2>/dev/null || true; }
 on_error() {
   safe_stop
   if [[ $stage == backup ]]; then
@@ -96,7 +96,7 @@ cp "$release_file" "$backup/release-before.env"
 docker compose -f "$compose_file" --env-file "$release_file" run --rm migrate -locations=filesystem:/flyway/sql validate
 docker compose -f "$compose_file" --env-file "$release_file" run --rm migrate
 stage=post-migration
-docker compose -f "$compose_file" --env-file "$release_file" up -d --wait --no-deps api worker frontend
+docker compose -f "$compose_file" --env-file "$release_file" up -d --wait --no-deps api api-proxy worker frontend
 docker compose -f "$compose_file" --env-file "$release_file" exec -T worker python -m backend.app.worker --once --worker-id production-validation
 curl --fail --silent --show-error --max-time 10 http://127.0.0.1:13000/sgi/login >/dev/null
 cp --preserve=mode,ownership "$SGI_NGINX_ACTIVE_LINK" "$backup/nginx-active-before.conf"
