@@ -152,7 +152,7 @@ jobs:
         run: |
           for image in "${IMAGE_PREFIX}-api@${{ steps.api.outputs.digest }}" "${IMAGE_PREFIX}-worker@${{ steps.worker.outputs.digest }}" "${IMAGE_PREFIX}-migrations@${{ steps.migrations.outputs.digest }}" "${IMAGE_PREFIX}-frontend@${{ steps.frontend.outputs.digest }}"; do
             docker buildx imagetools inspect "$image" --format '{{json .Manifest}}' | grep -F 'linux/amd64' >/dev/null
-            docker buildx imagetools inspect "$image" --format '{{json .Config.Labels}}' | grep -F "org.opencontainers.image.revision" | grep -F "$RELEASE_SHA" >/dev/null
+            docker buildx imagetools inspect "$image" --format '{{json .Image.Config.Labels}}' | grep -F "org.opencontainers.image.revision" | grep -F "$RELEASE_SHA" >/dev/null
           done
 
       - name: Preserve the public release manifest
