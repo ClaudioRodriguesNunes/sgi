@@ -33,6 +33,8 @@ class DeliveryContractTests(unittest.TestCase):
         self.assertIn("--no-deps api api-proxy worker frontend", helper)
         self.assertIn("SGI_NGINX_ACTIVE_LINK", helper)
         self.assertIn("pg_restore --list", helper)
+        self.assertIn("systemctl disable sgi-worker.service sgi-api.service sgi-web.service", helper)
+        self.assertIn("require_not_enabled sgi-worker.service; require_not_enabled sgi-api.service; require_not_enabled sgi-web.service", helper)
         self.assertNotIn("\nflyway undo", helper)
 
     def test_publisher_gates_exact_ci_jobs_and_checks_out_sha(self) -> None:
