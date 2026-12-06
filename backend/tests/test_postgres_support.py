@@ -189,27 +189,90 @@ class PostgresSupportTests(unittest.TestCase):
         self.assertEqual(event["server_log_path"], str(execution_dir / "server.log"))
 
     def test_direct_postgres_command_isolated_to_loopback_and_selected_port(self) -> None:
-        command = postgres_support._postgres_direct_command(
-            self.bin_dir,
-            Path("F:/temporary/data"),
-            55432,
-            Path("F:/temporary/socket"),
-        )
+        data_dir = Path("F:/temporary/data")
+        socket_dir = Path("F:/temporary/socket")
+        with patch.object(postgres_support.os, "name", "posix"):
+            command = postgres_support._postgres_direct_command(
+                self.bin_dir,
+                data_dir,
+                55432,
+                socket_dir,
+            )
 
         self.assertEqual(
             command,
             [
                 str((self.bin_dir / "postgres.exe").resolve()),
                 "-D",
-                str(Path("F:/temporary/data")),
+                str(data_dir),
                 "-h",
                 "127.0.0.1",
                 "-p",
                 "55432",
                 "-k",
-                str(Path("F:/temporary/socket")),
+                str(socket_dir),
             ],
         )
+
+    def test_pg_ctl_server_options_quote_windows_path_with_spaces_and_accents(self) -> None:
+        socket_dir = Path(
+            "F:/Faculdade/Iniciação de Pesquisa/SGI/var/test-postgres/socket"
+        )
+        with patch.object(postgres_support.os, "name", "posix"):
+            options = postgres_support._pg_ctl_server_options(
+                port=55432,
+                socket_dir=socket_dir,
+            )
+
+        self.assertEqual(
+            options,
+            f'-p 55432 -h 127.0.0.1 -k "{socket_dir}"',
+        )
+
+    def test_pg_ctl_server_options_keep_simple_path_compatible(self) -> None:
+        socket_dir = Path("/tmp/sgi-test/socket")
+        with patch.object(postgres_support.os, "name", "posix"):
+            options = postgres_support._pg_ctl_server_options(
+                port=55433,
+                socket_dir=socket_dir,
+            )
+
+        self.assertEqual(
+            options,
+            f'-p 55433 -h 127.0.0.1 -k "{socket_dir}"',
+        )
+
+    def test_windows_disables_unused_unix_socket_without_changing_tcp_isolation(self) -> None:
+        socket_dir = Path(
+            "F:/Faculdade/Iniciação de Pesquisa/SGI/var/test-postgres/socket"
+        )
+        with patch.object(postgres_support.os, "name", "nt"):
+            options = postgres_support._pg_ctl_server_options(
+                port=55434,
+                socket_dir=socket_dir,
+            )
+            direct_arguments = postgres_support._postgres_socket_arguments(socket_dir)
+
+        self.assertEqual(options, '-p 55434 -h 127.0.0.1 -k ""')
+        self.assertEqual(direct_arguments, ["-k", ""])
+
+    def test_data_directory_decoding_accepts_windows_ansi_path_with_accents(self) -> None:
+        encoded_path = "F:\\Faculdade\\Iniciação de Pesquisa\\SGI\\var\\data"
+        with patch.object(postgres_support.os, "name", "nt"):
+            decoded = postgres_support._decode_postgres_data_directory(
+                encoded_path.encode("cp1252").hex()
+            )
+
+        self.assertEqual(decoded, encoded_path)
+
+    def test_data_directory_decoding_keeps_utf8_for_posix(self) -> None:
+        encoded_path = "/tmp/Iniciação/sgi/data"
+        with patch.object(postgres_support.os, "name", "posix"):
+            decoded = postgres_support._decode_postgres_data_directory(
+                encoded_path.encode("utf-8").hex()
+            )
+
+        self.assertEqual(decoded, encoded_path)
 
     def test_restricted_pg_ctl_failure_requires_stable_error_codes(self) -> None:
         restricted = self._result(
