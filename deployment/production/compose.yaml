@@ -8,7 +8,7 @@ services:
     env_file: ${SGI_RUNTIME_ENV_FILE:?set an absolute, mode-0600 runtime env file}
     command: ["-connectRetries=10", "-connectRetriesInterval=5", "-locations=filesystem:/flyway/sql", "migrate"]
     extra_hosts:
-      - "host.docker.internal:host-gateway"
+      - "host.docker.internal:172.30.0.1"
     networks: [internal]
     restart: "no"
     mem_limit: 256m
@@ -25,7 +25,7 @@ services:
         source: ${SGI_REPORT_DATA_DIR:?set existing report storage path}
         target: /data/reports
     extra_hosts:
-      - "host.docker.internal:host-gateway"
+      - "host.docker.internal:172.30.0.1"
     networks: [internal]
     depends_on:
       migrate:
@@ -52,7 +52,7 @@ services:
         source: ${SGI_REPORT_DATA_DIR:?set existing report storage path}
         target: /data/reports
     extra_hosts:
-      - "host.docker.internal:host-gateway"
+      - "host.docker.internal:172.30.0.1"
     networks: [internal]
     depends_on:
       migrate:
@@ -84,4 +84,9 @@ services:
 networks:
   edge: {}
   internal:
+    name: sgi-production-internal
     internal: true
+    ipam:
+      config:
+        - subnet: 172.30.0.0/24
+          gateway: 172.30.0.1

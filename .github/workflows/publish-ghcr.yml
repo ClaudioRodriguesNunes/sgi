@@ -8,6 +8,7 @@ on:
 
 permissions:
   contents: read
+  actions: read
 
 concurrency:
   group: ghcr-main-${{ github.event.workflow_run.head_sha }}
@@ -24,6 +25,7 @@ jobs:
     runs-on: ubuntu-24.04
     outputs:
       sha: ${{ steps.gate.outputs.sha }}
+      image_prefix: ${{ steps.gate.outputs.image_prefix }}
     steps:
       - name: Verify the exact check set and commit SHA
         id: gate
@@ -56,6 +58,8 @@ jobs:
               core.setFailed('workflow_run did not provide an immutable commit SHA');
               return;
             }
+            const owner = context.repo.owner.toLowerCase();
+            core.setOutput('image_prefix', `ghcr.io/${owner}/sgi`);
             core.setOutput('sha', run.head_sha);
 
   publish:
@@ -70,7 +74,7 @@ jobs:
     env:
       RELEASE_SHA: ${{ needs.verify-required-checks.outputs.sha }}
       REGISTRY: ghcr.io
-      IMAGE_PREFIX: ghcr.io/${{ github.repository_owner }}/sgi
+      IMAGE_PREFIX: ${{ needs.verify-required-checks.outputs.image_prefix }}
     steps:
       - name: Check out the verified immutable commit
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.0.3
@@ -143,6 +147,13 @@ jobs:
           EOF
           sha256sum release-manifest-${RELEASE_SHA}.json | tee -a "$GITHUB_STEP_SUMMARY"
           cat release-manifest-${RELEASE_SHA}.json >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Verify published image provenance
+        run: |
+          for image in "${IMAGE_PREFIX}-api@${{ steps.api.outputs.digest }}" "${IMAGE_PREFIX}-worker@${{ steps.worker.outputs.digest }}" "${IMAGE_PREFIX}-migrations@${{ steps.migrations.outputs.digest }}" "${IMAGE_PREFIX}-frontend@${{ steps.frontend.outputs.digest }}"; do
+            docker buildx imagetools inspect "$image" --format '{{json .Manifest}}' | grep -F 'linux/amd64' >/dev/null
+            docker buildx imagetools inspect "$image" --format '{{json .Config.Labels}}' | grep -F "org.opencontainers.image.revision" | grep -F "$RELEASE_SHA" >/dev/null
+          done
 
       - name: Preserve the public release manifest
         uses: actions/upload-artifact@65c4c4a1ddee5b72f698fdd19549f0f0fb45cf08 # v4.6.0
