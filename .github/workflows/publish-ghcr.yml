@@ -154,8 +154,8 @@ jobs:
             manifest=$(docker buildx imagetools inspect "$image" --format '{{json .Manifest}}')
             labels=$(docker buildx imagetools inspect "$image" --format '{{json .Image.Config.Labels}}')
             printf 'provenance image=%s manifest=%s labels=%s\n' "$image" "$manifest" "$labels"
-            printf '%s' "$manifest" | grep -F '"os":"linux"' >/dev/null
-            printf '%s' "$manifest" | grep -F '"architecture":"amd64"' >/dev/null
+            printf '%s' "$manifest" | grep -E '"os"[[:space:]]*:[[:space:]]*"linux"' >/dev/null
+            printf '%s' "$manifest" | grep -E '"architecture"[[:space:]]*:[[:space:]]*"amd64"' >/dev/null
             printf '%s' "$labels" | grep -F "org.opencontainers.image.revision" | grep -F "$RELEASE_SHA" >/dev/null
           done
 
