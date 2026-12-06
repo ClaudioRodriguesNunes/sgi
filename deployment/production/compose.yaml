@@ -1,0 +1,92 @@
+# Production-only Compose topology. It intentionally has no PostgreSQL service
+# and no build contexts: all services must be supplied as GHCR content digests.
+name: sgi-production
+
+services:
+  migrate:
+    image: ${SGI_MIGRATIONS_IMAGE:?set an immutable migrations image digest}
+    env_file: ${SGI_RUNTIME_ENV_FILE:?set an absolute, mode-0600 runtime env file}
+    command: ["-connectRetries=10", "-connectRetriesInterval=5", "-locations=filesystem:/flyway/sql", "migrate"]
+    extra_hosts:
+      - "host.docker.internal:172.30.0.1"
+    networks: [internal]
+    restart: "no"
+    mem_limit: 256m
+    cpus: 0.15
+
+  api:
+    image: ${SGI_API_IMAGE:?set an immutable API image digest}
+    env_file: ${SGI_RUNTIME_ENV_FILE:?set an absolute, mode-0600 runtime env file}
+    volumes:
+      - type: bind
+        source: ${SGI_CERTIFICATE_DATA_DIR:?set existing certificate storage path}
+        target: /data/certificates
+      - type: bind
+        source: ${SGI_REPORT_DATA_DIR:?set existing report storage path}
+        target: /data/reports
+    extra_hosts:
+      - "host.docker.internal:172.30.0.1"
+    networks: [internal]
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=3).read()"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 10s
+    restart: unless-stopped
+    mem_limit: 512m
+    cpus: 0.25
+
+  worker:
+    image: ${SGI_WORKER_IMAGE:?set an immutable worker image digest}
+    command: ["python", "-m", "backend.app.worker", "--sleep-seconds", "5", "--worker-id", "production-worker"]
+    env_file: ${SGI_RUNTIME_ENV_FILE:?set an absolute, mode-0600 runtime env file}
+    volumes:
+      - type: bind
+        source: ${SGI_CERTIFICATE_DATA_DIR:?set existing certificate storage path}
+        target: /data/certificates
+      - type: bind
+        source: ${SGI_REPORT_DATA_DIR:?set existing report storage path}
+        target: /data/reports
+    extra_hosts:
+      - "host.docker.internal:172.30.0.1"
+    networks: [internal]
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    restart: unless-stopped
+    mem_limit: 384m
+    cpus: 0.15
+
+  frontend:
+    image: ${SGI_FRONTEND_IMAGE:?set an immutable frontend image digest}
+    environment:
+      SGI_BACKEND_URL: http://api:8000
+    ports:
+      - "127.0.0.1:13000:3000"
+    networks: [edge, internal]
+    depends_on:
+      api:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/sgi/login').then(r => { if (!r.ok) process.exit(1) })"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 15s
+    restart: unless-stopped
+    mem_limit: 384m
+    cpus: 0.20
+
+networks:
+  edge: {}
+  internal:
+    name: sgi-production-internal
+    internal: true
+    ipam:
+      config:
+        - subnet: 172.30.0.0/24
+          gateway: 172.30.0.1

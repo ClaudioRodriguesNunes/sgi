@@ -1,0 +1,164 @@
+name: Publish immutable release images
+
+on:
+  workflow_run:
+    workflows: [CI]
+    branches: [main]
+    types: [completed]
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: ghcr-main-${{ github.event.workflow_run.head_sha }}
+  cancel-in-progress: false
+
+jobs:
+  verify-required-checks:
+    name: Verify required checks for main SHA
+    if: >-
+      github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.event == 'push' &&
+      github.event.workflow_run.head_branch == 'main' &&
+      github.event.workflow_run.head_repository.full_name == github.repository
+    runs-on: ubuntu-24.04
+    outputs:
+      sha: ${{ steps.gate.outputs.sha }}
+      image_prefix: ${{ steps.gate.outputs.image_prefix }}
+    steps:
+      - name: Verify the exact check set and commit SHA
+        id: gate
+        uses: actions/github-script@ed597411d8f924073f98dfc5c65a23a2325f34cd # v8.0.0
+        with:
+          script: |
+            const run = context.payload.workflow_run;
+            const required = new Set([
+              'Backend tests (PostgreSQL/Flyway)',
+              'Frontend tests, TypeScript and build',
+              'Secret scan',
+              'Container configuration',
+            ]);
+            const jobs = await github.paginate(github.rest.actions.listJobsForWorkflowRun, {
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              run_id: run.id,
+              per_page: 100,
+            });
+            const byName = new Map(jobs.map(job => [job.name, job]));
+            const missingOrFailed = [...required].filter(name => {
+              const job = byName.get(name);
+              return !job || job.status !== 'completed' || job.conclusion !== 'success';
+            });
+            if (missingOrFailed.length) {
+              core.setFailed(`Required checks not successful for ${run.head_sha}: ${missingOrFailed.join(', ')}`);
+              return;
+            }
+            if (!/^[0-9a-f]{40}$/i.test(run.head_sha)) {
+              core.setFailed('workflow_run did not provide an immutable commit SHA');
+              return;
+            }
+            const owner = context.repo.owner.toLowerCase();
+            core.setOutput('image_prefix', `ghcr.io/${owner}/sgi`);
+            core.setOutput('sha', run.head_sha);
+
+  publish:
+    name: Publish GHCR images by SHA
+    needs: verify-required-checks
+    if: needs.verify-required-checks.result == 'success'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    permissions:
+      contents: read
+      packages: write
+    env:
+      RELEASE_SHA: ${{ needs.verify-required-checks.outputs.sha }}
+      REGISTRY: ghcr.io
+      IMAGE_PREFIX: ${{ needs.verify-required-checks.outputs.image_prefix }}
+    steps:
+      - name: Check out the verified immutable commit
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.0.3
+        with:
+          ref: ${{ env.RELEASE_SHA }}
+          persist-credentials: false
+
+      - name: Confirm checkout matches the gated SHA
+        run: test "$(git rev-parse HEAD)" = "$RELEASE_SHA"
+
+      - name: Log in to GHCR
+        uses: docker/login-action@9780b0c442fbb1117ed29e0efdff1e18412f7567 # v3.3.0
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Set up Buildx
+        uses: docker/setup-buildx-action@e468171a9de216ec08956ac3ada2f0791b6bd435 # v3.11.1
+
+      - name: Build and publish API
+        id: api
+        uses: docker/build-push-action@263435318d21b8e681c14492fe198d362a7d2c83 # v6.18.0
+        with:
+          context: .
+          file: backend/Dockerfile
+          push: true
+          platforms: linux/amd64
+          tags: ${{ env.IMAGE_PREFIX }}-api:${{ env.RELEASE_SHA }}
+          labels: org.opencontainers.image.revision=${{ env.RELEASE_SHA }}
+
+      - name: Build and publish worker
+        id: worker
+        uses: docker/build-push-action@263435318d21b8e681c14492fe198d362a7d2c83 # v6.18.0
+        with:
+          context: .
+          file: backend/Dockerfile
+          push: true
+          platforms: linux/amd64
+          tags: ${{ env.IMAGE_PREFIX }}-worker:${{ env.RELEASE_SHA }}
+          labels: org.opencontainers.image.revision=${{ env.RELEASE_SHA }}
+
+      - name: Build and publish migrations
+        id: migrations
+        uses: docker/build-push-action@263435318d21b8e681c14492fe198d362a7d2c83 # v6.18.0
+        with:
+          context: .
+          file: backend/migrations/Dockerfile
+          push: true
+          platforms: linux/amd64
+          tags: ${{ env.IMAGE_PREFIX }}-migrations:${{ env.RELEASE_SHA }}
+          labels: org.opencontainers.image.revision=${{ env.RELEASE_SHA }}
+
+      - name: Build and publish frontend
+        id: frontend
+        uses: docker/build-push-action@263435318d21b8e681c14492fe198d362a7d2c83 # v6.18.0
+        with:
+          context: .
+          file: frontend/Dockerfile
+          push: true
+          platforms: linux/amd64
+          tags: ${{ env.IMAGE_PREFIX }}-frontend:${{ env.RELEASE_SHA }}
+          labels: org.opencontainers.image.revision=${{ env.RELEASE_SHA }}
+
+      - name: Write immutable release manifest
+        run: |
+          umask 077
+          cat > release-manifest-${RELEASE_SHA}.json <<EOF
+          {"revision":"${RELEASE_SHA}","platform":"linux/amd64","images":{"api":"${IMAGE_PREFIX}-api@${{ steps.api.outputs.digest }}","worker":"${IMAGE_PREFIX}-worker@${{ steps.worker.outputs.digest }}","migrations":"${IMAGE_PREFIX}-migrations@${{ steps.migrations.outputs.digest }}","frontend":"${IMAGE_PREFIX}-frontend@${{ steps.frontend.outputs.digest }}"}}
+          EOF
+          sha256sum release-manifest-${RELEASE_SHA}.json | tee -a "$GITHUB_STEP_SUMMARY"
+          cat release-manifest-${RELEASE_SHA}.json >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Verify published image provenance
+        run: |
+          for image in "${IMAGE_PREFIX}-api@${{ steps.api.outputs.digest }}" "${IMAGE_PREFIX}-worker@${{ steps.worker.outputs.digest }}" "${IMAGE_PREFIX}-migrations@${{ steps.migrations.outputs.digest }}" "${IMAGE_PREFIX}-frontend@${{ steps.frontend.outputs.digest }}"; do
+            docker buildx imagetools inspect "$image" --format '{{json .Manifest}}' | grep -F 'linux/amd64' >/dev/null
+            docker buildx imagetools inspect "$image" --format '{{json .Config.Labels}}' | grep -F "org.opencontainers.image.revision" | grep -F "$RELEASE_SHA" >/dev/null
+          done
+
+      - name: Preserve the public release manifest
+        uses: actions/upload-artifact@65c4c4a1ddee5b72f698fdd19549f0f0fb45cf08 # v4.6.0
+        with:
+          name: release-manifest-${{ env.RELEASE_SHA }}
+          path: release-manifest-${{ env.RELEASE_SHA }}.json
+          if-no-files-found: error
+          retention-days: 90
