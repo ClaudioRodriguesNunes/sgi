@@ -46,5 +46,6 @@ class DeliveryContractTests(unittest.TestCase):
         self.assertIn("toLowerCase", workflow)
         self.assertIn("Verify published image provenance", workflow)
         self.assertIn(".Image.Config.Labels", workflow)
+        self.assertIn("provenance image=", workflow)
         self.assertIn('"architecture":"amd64"', workflow)
         self.assertIn("release-manifest", workflow)
