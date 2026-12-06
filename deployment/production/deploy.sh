@@ -46,10 +46,12 @@ export SGI_RUNTIME_ENV_FILE=$(read_value SGI_RUNTIME_ENV_FILE)
 export SGI_BACKUP_DIR=$(read_value SGI_BACKUP_DIR)
 export SGI_DATABASE_NAME=$(read_value SGI_DATABASE_NAME)
 export SGI_NGINX_CONFIG=$(read_value SGI_NGINX_CONFIG)
+export SGI_NGINX_ACTIVE_LINK=$(read_value SGI_NGINX_ACTIVE_LINK)
 for image in "$SGI_API_IMAGE" "$SGI_WORKER_IMAGE" "$SGI_MIGRATIONS_IMAGE" "$SGI_FRONTEND_IMAGE"; do validate_digest_image "$image"; done
 for directory in "$SGI_CERTIFICATE_DATA_DIR" "$SGI_REPORT_DATA_DIR" "$SGI_BACKUP_DIR"; do validate_absolute_directory "$directory"; done
 [[ -f "$SGI_RUNTIME_ENV_FILE" && ! -L "$SGI_RUNTIME_ENV_FILE" && $(stat -c '%a' "$SGI_RUNTIME_ENV_FILE") == 600 && $(stat -c '%U' "$SGI_RUNTIME_ENV_FILE") == root ]] || { printf '%s\n' 'runtime env must be root-owned mode 0600' >&2; exit 65; }
 [[ -f "$SGI_NGINX_CONFIG" && ! -L "$SGI_NGINX_CONFIG" && $(stat -c '%U' "$SGI_NGINX_CONFIG") == root ]] || { printf '%s\n' 'nginx candidate must be a root-owned regular file' >&2; exit 65; }
+[[ -L "$SGI_NGINX_ACTIVE_LINK" ]] || { printf '%s\n' 'nginx active path must be an existing symbolic link' >&2; exit 65; }
 [[ $SGI_DATABASE_NAME =~ ^[a-zA-Z_][a-zA-Z0-9_]*$ ]] || { printf '%s\n' 'invalid database name' >&2; exit 65; }
 
 root=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd -P)
@@ -97,8 +99,9 @@ stage=post-migration
 docker compose -f "$compose_file" --env-file "$release_file" up -d --wait --no-deps api worker frontend
 docker compose -f "$compose_file" --env-file "$release_file" exec -T worker python -m backend.app.worker --once --worker-id production-validation
 curl --fail --silent --show-error --max-time 10 http://127.0.0.1:13000/sgi/login >/dev/null
+cp --preserve=mode,ownership "$SGI_NGINX_ACTIVE_LINK" "$backup/nginx-active-before.conf"
 install -m 0644 -o root -g root "$SGI_NGINX_CONFIG" /etc/nginx/sites-available/sgi-container.conf
-ln -sfn /etc/nginx/sites-available/sgi-container.conf /etc/nginx/sites-enabled/sgi-container.conf
+ln -sfn /etc/nginx/sites-available/sgi-container.conf "$SGI_NGINX_ACTIVE_LINK"
 nginx -t && systemctl reload nginx
 trap - ERR
 printf 'release=%s backup=%s completed; native rollback is not automatic\n' "$authorized_sha" "$backup"

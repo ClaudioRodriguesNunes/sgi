@@ -15,6 +15,7 @@ class DeliveryContractTests(unittest.TestCase):
         self.assertIn("host.docker.internal:172.30.0.1", compose)
         self.assertIn("172.30.0.0/24", compose)
         self.assertIn("127.0.0.1:13000:3000", compose)
+        self.assertIn("127.0.0.1:18000:8000", compose)
         for variable in ("SGI_API_IMAGE", "SGI_WORKER_IMAGE", "SGI_MIGRATIONS_IMAGE", "SGI_FRONTEND_IMAGE"):
             self.assertIn("${" + variable, compose)
         self.assertTrue((ROOT / "deployment/production/synthetic-release.env.example").is_file())
@@ -28,6 +29,7 @@ class DeliveryContractTests(unittest.TestCase):
         self.assertIn("sha256sum", helper)
         self.assertIn("nginx -t", helper)
         self.assertIn("--no-deps api worker frontend", helper)
+        self.assertIn("SGI_NGINX_ACTIVE_LINK", helper)
         self.assertIn("pg_restore --list", helper)
         self.assertNotIn("\nflyway undo", helper)
 
