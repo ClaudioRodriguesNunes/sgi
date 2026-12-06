@@ -698,6 +698,11 @@ def _postgres_socket_arguments(socket_dir: Path) -> list[str]:
     return ["-k", str(socket_dir)]
 
 
+def _decode_windows_ansi_path(raw_path: bytes) -> str:
+    """Decode a Windows filesystem path with the active ANSI code page."""
+    return raw_path.decode("mbcs")
+
+
 def _decode_postgres_data_directory(encoded_path: str) -> str:
     """Decode PostgreSQL's bytea representation of ``data_directory``.
 
@@ -713,7 +718,7 @@ def _decode_postgres_data_directory(encoded_path: str) -> str:
     except UnicodeDecodeError:
         if os.name != "nt":
             raise
-        return raw_path.decode("mbcs")
+        return _decode_windows_ansi_path(raw_path)
 
 
 def _is_windows_restricted_pg_ctl_start_failure(

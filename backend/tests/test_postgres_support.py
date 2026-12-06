@@ -258,12 +258,21 @@ class PostgresSupportTests(unittest.TestCase):
 
     def test_data_directory_decoding_accepts_windows_ansi_path_with_accents(self) -> None:
         encoded_path = "F:\\Faculdade\\Iniciação de Pesquisa\\SGI\\var\\data"
-        with patch.object(postgres_support.os, "name", "nt"):
+        raw_path = encoded_path.encode("cp1252")
+        with (
+            patch.object(postgres_support.os, "name", "nt"),
+            patch.object(
+                postgres_support,
+                "_decode_windows_ansi_path",
+                side_effect=lambda value: value.decode("cp1252"),
+            ) as ansi_decoder,
+        ):
             decoded = postgres_support._decode_postgres_data_directory(
-                encoded_path.encode("cp1252").hex()
+                raw_path.hex()
             )
 
         self.assertEqual(decoded, encoded_path)
+        ansi_decoder.assert_called_once_with(raw_path)
 
     def test_data_directory_decoding_keeps_utf8_for_posix(self) -> None:
         encoded_path = "/tmp/Iniciação/sgi/data"
@@ -273,6 +282,30 @@ class PostgresSupportTests(unittest.TestCase):
             )
 
         self.assertEqual(decoded, encoded_path)
+
+    def test_data_directory_decoding_keeps_utf8_for_windows(self) -> None:
+        encoded_path = "F:\\temporary\\Iniciação\\sgi\\data"
+        with (
+            patch.object(postgres_support.os, "name", "nt"),
+            patch.object(postgres_support, "_decode_windows_ansi_path") as ansi_decoder,
+        ):
+            decoded = postgres_support._decode_postgres_data_directory(
+                encoded_path.encode("utf-8").hex()
+            )
+
+        self.assertEqual(decoded, encoded_path)
+        ansi_decoder.assert_not_called()
+
+    def test_data_directory_decoding_propagates_utf8_error_on_posix(self) -> None:
+        raw_path = "F:\\Faculdade\\Iniciação\\sgi\\data".encode("cp1252")
+        with (
+            patch.object(postgres_support.os, "name", "posix"),
+            patch.object(postgres_support, "_decode_windows_ansi_path") as ansi_decoder,
+        ):
+            with self.assertRaises(UnicodeDecodeError):
+                postgres_support._decode_postgres_data_directory(raw_path.hex())
+
+        ansi_decoder.assert_not_called()
 
     def test_restricted_pg_ctl_failure_requires_stable_error_codes(self) -> None:
         restricted = self._result(
