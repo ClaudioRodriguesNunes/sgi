@@ -40,6 +40,33 @@ Os testes que dependem de PostgreSQL ou do navegador exigem infraestrutura adequ
 
 **Importante:** a migracao Flyway e o bootstrap administrativo devem ser executados por procedimentos controlados, com banco correto e credenciais fornecidas fora do repositório. Nao execute migracoes automaticamente durante o build.
 
+## Docker Compose local
+
+O ambiente conteinerizado e exclusivamente local e sintetico: PostgreSQL 16,
+Flyway, API, worker e frontend. O banco nao publica porta; somente o frontend
+fica disponivel em `http://127.0.0.1:3000/sgi`. API, worker e banco usam a rede
+interna. Certificados e relatorios ficam em volumes nomeados dedicados.
+
+Com o Docker Desktop Linux em execucao, crie um `.env` local a partir de
+`.env.example`, trocando todos os valores por dados sinteticos, e execute:
+
+```powershell
+Copy-Item .env.example .env
+docker compose config
+docker compose up --build --wait
+```
+
+`migrate` e uma operacao controlada: API e worker so iniciam depois de sua
+conclusao bem-sucedida. Para parar sem apagar dados, use
+`docker compose down`; nao use `down -v` em ambientes que precisem preservar
+os volumes. O bootstrap de administrador e intencionalmente explicito e nunca
+e executado no startup: use `backend/scripts/bootstrap_admin.py` somente com
+comando e credenciais sinteticas fornecidos fora do repositorio.
+
+Os limites locais declarados no Compose somam aproximadamente 2 GiB de memoria
+e 1,1 CPU para os servicos persistentes. Sao uma referencia conservadora para
+um VPS de 1 vCPU/4 GB, nao uma comprovacao de capacidade produtiva.
+
 ## Escopo deste repositorio
 
 Este repositorio versiona codigo e ferramentas vinculadas ao produto. Documentos cientificos, metodologia de agentes de IA, scripts pessoais de sessao, evidencias de ondas e artefatos gerados sao mantidos separadamente do GitHub.
