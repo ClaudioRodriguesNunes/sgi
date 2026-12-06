@@ -138,6 +138,9 @@ jobs:
           SGI_SESSION_SECRET: synthetic-ci-only-session-secret-not-for-production
         run: docker compose config --quiet
 
+      - name: Validate production Compose contract without credentials
+        run: docker compose --env-file deployment/production/synthetic-release.env.example -f deployment/production/compose.yaml config --quiet
+
       - name: Build container images
         env:
           POSTGRES_DB: sgi_container
@@ -145,3 +148,6 @@ jobs:
           POSTGRES_PASSWORD: synthetic-ci-only-password
           SGI_SESSION_SECRET: synthetic-ci-only-session-secret-not-for-production
         run: docker compose build --pull
+
+      - name: Build migrations release artifact
+        run: docker build --pull --file backend/migrations/Dockerfile .
