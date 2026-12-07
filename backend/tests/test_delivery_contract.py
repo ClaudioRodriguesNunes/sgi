@@ -22,6 +22,13 @@ class DeliveryContractTests(unittest.TestCase):
             self.assertIn("${" + variable, compose)
         self.assertTrue((ROOT / "deployment/production/synthetic-release.env.example").is_file())
 
+    def test_api_proxy_preserves_bff_namespace_compatibility(self) -> None:
+        proxy = (ROOT / "deployment/production/nginx-api-proxy.conf").read_text(encoding="utf-8")
+        self.assertIn("location ^~ /academic/catalog/", proxy)
+        self.assertIn("proxy_pass http://api:8000/academic/;", proxy)
+        self.assertIn("location ^~ /academic/validator-catalog/", proxy)
+        self.assertIn("proxy_pass http://api:8000/academic/validators/courses/;", proxy)
+
     def test_deploy_helper_is_explicit_and_never_restores_automatically(self) -> None:
         helper = (ROOT / "deployment/production/deploy.sh").read_text(encoding="utf-8")
         self.assertIn("--authorization-id", helper)

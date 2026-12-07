@@ -884,7 +884,17 @@ class AcademicCatalogService:
         """Activate the Course administratively without approving pedagogy."""
         persisted = self._require_course_manager(actor)
         self._require_version(expected_version)
-        self._require_course(course_id)
+        course = self._require_course(course_id)
+        if course.created_by != persisted.user_id:
+            self._record_denial(
+                persisted,
+                Capability.MANAGE_COURSES_AND_GRADES,
+                "COURSE_CREATOR_APPROVAL_REQUIRED",
+                course_id,
+            )
+            raise AcademicCatalogPermissionError(
+                "A aprovação/ativação do curso é exclusiva do administrador que o criou."
+            )
         activated = self._repository.activate_course(
             course_id=course_id,
             actor_user_id=persisted.user_id,

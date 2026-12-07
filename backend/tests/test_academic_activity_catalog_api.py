@@ -249,6 +249,10 @@ class AcademicActivityCatalogApiTests(unittest.TestCase):
             UserProfile.ADMINISTRADOR,
             (Capability.MANAGE_USERS_AND_DELEGATIONS,),
         )
+        other_manager = self._account(
+            UserProfile.ADMINISTRADOR,
+            (Capability.MANAGE_COURSES_AND_GRADES,),
+        )
         with self._client(self.admin) as client:
             created = client.post(
                 "/academic/admin/courses",
@@ -269,6 +273,13 @@ class AcademicActivityCatalogApiTests(unittest.TestCase):
                 json={"name": "AC pedagógica DRAFT", "required_hours": 60},
             )
             self.assertEqual(activity_response.status_code, 201, activity_response.text)
+
+            with self._client(other_manager) as other_manager_client:
+                denied_creator = other_manager_client.post(
+                    f"/academic/admin/courses/{course['course_id']}/activate",
+                    headers={"If-Match": '"1"'},
+                )
+                self.assertEqual(denied_creator.status_code, 403, denied_creator.text)
 
             activated = client.post(
                 f"/academic/admin/courses/{course['course_id']}/activate",

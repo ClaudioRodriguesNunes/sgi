@@ -15,7 +15,7 @@ FINGERPRINT_ALGORITHM = "sgi-v0-sha256-v1"
 EXPECTED_V0_FINGERPRINT = (
     "c6710d4dced11e965ce4b4678a5e019d3cee7ae6a1ae9d391ef9a91ba59221c8"
 )
-EXPECTED_SCHEMA_VERSION = "30"
+EXPECTED_SCHEMA_VERSION = "32"
 
 V0_TABLES = frozenset(
     {
@@ -129,6 +129,15 @@ V28_TABLES = frozenset(
     }
 )
 
+V31_TABLES = frozenset(
+    {
+        "sgi_institutional_catalog_import_runs",
+        "sgi_institutional_course_identities",
+    }
+)
+
+V32_TABLES = frozenset({"sgi_institutional_catalog_destination_identity"})
+
 MANAGED_TABLES = (
     V0_TABLES
     | V1_TABLES
@@ -140,6 +149,8 @@ MANAGED_TABLES = (
     | V25_TABLES
     | V27_TABLES
     | V28_TABLES
+    | V31_TABLES
+    | V32_TABLES
     | {"sgi_schema_capabilities"}
 )
 
