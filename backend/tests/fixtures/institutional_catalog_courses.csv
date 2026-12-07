@@ -1,0 +1,5 @@
+IDCURSO,NOMEDIPLOMA,MODALIDADE,LOCALIDADE,IDLOCALIDADEPRINCIPAL,GRAU,GRAU_IDGRAU,STATUS,IDTURNO,TURNO,DATAVIGENCIA,DURACAO,TITULACAO,RECONHECIMENTO,ATOADMINISTRATIVO,DATARECONHECIMENTO,DATADIARIOOFICIAL,UNIDADE_IDUNIDADE,IDORGAO,DESCRICAO,SIGLA,CODIGOEMEC
+100,Engenharia de Testes,Presencial,Niterói,1,Bacharelado,1,Ativo,1,Noite,01/01/2025,8,Bacharel,Reconhecido,Ato Sintético,01/01/2025,01/01/2025,1,1,Oferta noturna,ET,1001
+100,Engenharia de Testes,Presencial,Niterói,1,Bacharelado,1,Ativo,2,Manhã,01/01/2025,8,Bacharel,Reconhecido,Ato Sintético,01/01/2025,01/01/2025,1,1,Oferta matutina,ET,1001
+101,Engenharia de Testes,Remoto,,2,Licenciatura,2,Ativo,,,01/01/2025,4,Licenciado,Reconhecido,,,2,2,Nome igual com ID distinto,ETD,1002
+102,Ciência e Gestão,Híbrido,Niterói,3,Tecnólogo,3,Ativo,3,Tarde,01/01/2025,3,Tecnólogo,Reconhecido,Ato Sintético,01/01/2025,01/01/2025,3,3,Caracteres acentuados,CG,1003

@@ -81,7 +81,7 @@ def _load_manifest(path: Path, target: dict[str, object], destination_identity: 
 
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description="SGI institutional catalog importer (simulation-first).")
-    parser.add_argument("--source", type=Path, default=DEFAULT_SOURCE, help="CSV institucional autorizado (default: docs/cursos-grad-2-2025.csv)")
+    parser.add_argument("--source", type=Path, default=DEFAULT_SOURCE, help="CSV institucional autorizado; pode estar fora do repositório se seu SHA-256 aprovado conferir")
     parser.add_argument("--associations", type=Path, help="JSON explícito IDCURSO -> course_id; nunca há associação por nome")
     subcommands = parser.add_subparsers(dest="command", required=True)
     simulate = subcommands.add_parser("simulate", help="gera manifesto sem mutar o banco")
@@ -106,8 +106,6 @@ def main() -> int:
             raise ValueError("SGI_DATABASE_URL ausente; use o preparador canônico com credencial mascarada.")
         target = _target(dsn)
         source = args.source.resolve()
-        if source != DEFAULT_SOURCE.resolve():
-            raise ValueError("Esta interface aceita somente docs/cursos-grad-2-2025.csv nesta missão.")
         if hashlib.sha256(source.read_bytes()).hexdigest() != EXPECTED_SOURCE_SHA256:
             raise ValueError("SHA-256 da fonte institucional não confere com o CSV autorizado.")
         importer = InstitutionalCatalogImporter(dsn)

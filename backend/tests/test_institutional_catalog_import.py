@@ -1,20 +1,23 @@
+import hashlib
 from pathlib import Path
 
 from backend.app.services.institutional_catalog_import import ExistingCourse, plan_institutional_catalog
 
 
 HEADER = "IDCURSO,NOMEDIPLOMA,MODALIDADE,LOCALIDADE,IDLOCALIDADEPRINCIPAL,GRAU,GRAU_IDGRAU,STATUS,IDTURNO,TURNO,DATAVIGENCIA,DURACAO,TITULACAO,RECONHECIMENTO,ATOADMINISTRATIVO,DATARECONHECIMENTO,DATADIARIOOFICIAL,UNIDADE_IDUNIDADE,IDORGAO,DESCRICAO,SIGLA,CODIGOEMEC\n"
+SOURCE = Path(__file__).parent / "fixtures" / "institutional_catalog_courses.csv"
 
 
-def test_full_institutional_source_is_deterministic_and_aggregates_offers() -> None:
-    source = Path("docs/cursos-grad-2-2025.csv")
-    first = plan_institutional_catalog(source, ())
-    second = plan_institutional_catalog(source, ())
+def test_synthetic_institutional_fixture_is_deterministic_and_aggregates_offers() -> None:
+    first = plan_institutional_catalog(SOURCE, ())
+    second = plan_institutional_catalog(SOURCE, ())
     assert first == second
-    assert first["source"]["sha256"] == "44454cacb089aa8698505d3f64ead94e834fd54e2e192a920845e1601dbc9ddb"
-    assert first["source"]["records"] == 195
-    assert len(first["courses"]) == 106
-    assert first["summary"]["create"] + first["summary"]["conflict"] == 106
+    assert first["source"]["sha256"] == hashlib.sha256(SOURCE.read_bytes()).hexdigest()
+    assert first["source"]["records"] == 4
+    assert len(first["courses"]) == 3
+    assert first["summary"] == {"equivalent": 0, "associate": 0, "create": 3, "conflict": 0, "rejected": 0}
+    aggregate = next(course for course in first["courses"] if course["institutional_id"] == "100")
+    assert len(aggregate["source_offers"]) == 2
 
 
 def test_existing_institutional_mapping_is_idempotent_and_name_is_not_identity(tmp_path: Path) -> None:

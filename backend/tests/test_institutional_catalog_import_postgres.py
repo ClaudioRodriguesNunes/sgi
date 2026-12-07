@@ -5,6 +5,7 @@ import unittest
 import psycopg
 
 from backend.app.services.institutional_catalog_import import (
+    InstitutionalCatalogConflictError,
     InstitutionalCatalogImporter,
     InstitutionalCatalogImportError,
     StaleInstitutionalCatalogPlanError,
@@ -13,8 +14,8 @@ from backend.tests.migration_support import apply_migrations
 from backend.tests.postgres_support import PostgresTestCluster, PostgresTestSupportError
 
 
-ROOT = Path(__file__).resolve().parents[2]
-SOURCE = ROOT / "docs" / "cursos-grad-2-2025.csv"
+SOURCE = Path(__file__).parent / "fixtures" / "institutional_catalog_courses.csv"
+INACTIVE_ROW = "103,Curso Inativo,Presencial,Niterói,4,Bacharelado,4,Inativo,4,Noite,01/01/2025,8,Bacharel,Reconhecido,Ato Sintético,01/01/2025,01/01/2025,4,4,Registro rejeitado,CI,1004\n"
 
 
 class InstitutionalCatalogImportPostgresTests(unittest.TestCase):
@@ -51,20 +52,20 @@ class InstitutionalCatalogImportPostgresTests(unittest.TestCase):
 
     def test_empty_snapshot_load_is_audited_active_and_idempotent(self) -> None:
         plan = self.importer.simulate(SOURCE)
-        self.assertEqual(plan["summary"]["create"], 106)
+        self.assertEqual(plan["summary"]["create"], 3)
         with psycopg.connect(self.cluster.dsn) as connection:
             self.assertEqual(connection.execute("SELECT COUNT(*) FROM sgi_institutional_course_identities").fetchone()[0], 0)
         first = self._execute(SOURCE, plan, "CAT-PED/P02-C03 isolated test")
-        self.assertEqual(first["created"], 106)
+        self.assertEqual(first["created"], 3)
         with psycopg.connect(self.cluster.dsn) as connection:
             identities = connection.execute("SELECT COUNT(*) FROM sgi_institutional_course_identities").fetchone()[0]
             approved = connection.execute("SELECT COUNT(*) FROM sgi_institutional_course_identities i JOIN sgi_courses c ON c.course_id=i.course_id WHERE c.active AND c.administrative_status='ACTIVE' AND c.created_by IS NULL AND c.updated_by IS NULL").fetchone()[0]
             grades = connection.execute("SELECT COUNT(*) FROM sgi_curriculum_grades g JOIN sgi_institutional_course_identities i ON i.course_id=g.course_id").fetchone()[0]
             delegations = connection.execute("SELECT COUNT(*) FROM sgi_validator_courses v JOIN sgi_institutional_course_identities i ON i.course_id=v.course_id").fetchone()[0]
             audit = connection.execute("SELECT COUNT(*) FROM sgi_audit_events WHERE action_type='INSTITUTIONAL_CATALOG_IMPORTED'").fetchone()[0]
-        self.assertEqual((identities, approved, grades, delegations, audit), (106, 106, 0, 0, 106))
+        self.assertEqual((identities, approved, grades, delegations, audit), (3, 3, 0, 0, 3))
         second = self._execute(SOURCE, self.importer.simulate(SOURCE), "CAT-PED/P02-C03 isolated idempotency")
-        self.assertEqual((second["created"], second["associated"], second["equivalent"]), (0, 0, 106))
+        self.assertEqual((second["created"], second["associated"], second["equivalent"]), (0, 0, 3))
 
     def test_stale_plan_is_rejected_without_partial_mutation(self) -> None:
         plan = self.importer.simulate(SOURCE)
@@ -75,6 +76,19 @@ class InstitutionalCatalogImportPostgresTests(unittest.TestCase):
             self._execute(SOURCE, plan, "must reject stale")
         with psycopg.connect(self.cluster.dsn) as connection:
             self.assertEqual(connection.execute("SELECT COUNT(*) FROM sgi_institutional_course_identities").fetchone()[0], 0)
+
+    def test_plan_with_rejection_is_refused_without_persistent_mutation(self) -> None:
+        header, *eligible_rows = SOURCE.read_text(encoding="utf-8").splitlines()
+        with tempfile.TemporaryDirectory() as directory:
+            rejected_source = Path(directory) / "catalog-with-inactive-row.csv"
+            rejected_source.write_text("\n".join((header, *eligible_rows, INACTIVE_ROW.rstrip("\n"))) + "\n", encoding="utf-8")
+            rejected_plan = self.importer.simulate(rejected_source)
+            self.assertEqual(rejected_plan["summary"]["rejected"], 1)
+            with self.assertRaises(InstitutionalCatalogConflictError):
+                self._execute(rejected_source, rejected_plan, "must reject inactive source row")
+        with psycopg.connect(self.cluster.dsn) as connection:
+            self.assertEqual(connection.execute("SELECT COUNT(*) FROM sgi_institutional_course_identities").fetchone()[0], 0)
+            self.assertEqual(connection.execute("SELECT COUNT(*) FROM sgi_institutional_catalog_import_runs").fetchone()[0], 0)
 
     def test_independent_homonymous_destination_is_rejected_before_mutation(self) -> None:
         """A fresh cluster can be logically identical yet must not accept this plan."""
@@ -145,9 +159,9 @@ class InstitutionalCatalogImportPostgresTests(unittest.TestCase):
             self.assertEqual(independent.execute("SELECT COUNT(*) FROM sgi_audit_events WHERE action_type='INSTITUTIONAL_CATALOG_IMPORTED'").fetchone()[0], audit_before_failure)
             self.assertEqual(independent.execute("SELECT name,code,version FROM sgi_courses WHERE course_id='manual-course'").fetchone(), ("Manual preserved", "MANUAL-01", 7))
         recovered = self._execute(SOURCE, self.importer.simulate(SOURCE), "recovery isolated test")
-        self.assertEqual(recovered["created"], 106)
+        self.assertEqual(recovered["created"], 3)
         rerun = self._execute(SOURCE, self.importer.simulate(SOURCE), "recovery idempotency isolated test")
-        self.assertEqual((rerun["created"], rerun["associated"], rerun["equivalent"]), (0, 0, 106))
+        self.assertEqual((rerun["created"], rerun["associated"], rerun["equivalent"]), (0, 0, 3))
 
 
 if __name__ == "__main__":
