@@ -117,6 +117,27 @@ describe("AcademicRuleVersionPanel", () => {
     expect(fetchMock.mock.calls.some(([url, init]) => String(url).endsWith("/grades/grade-1/approve") && init?.headers && (init.headers as Record<string, string>)["if-match"] === '"7"')).toBe(true);
   });
 
+  it("permite ao Professor delegado iniciar uma Grade sem AC criando a estrutura", async () => {
+    const user = userEvent.setup();
+    const created = { activity_id: "activity-created", name: "Monitoria", required_hours: 30, state: "DRAFT" as const, version: 1 };
+    const fetchMock = vi.fn().mockImplementation((url: string, init?: RequestInit) => {
+      if (url === "/sgi/api/academic/admin/rule-version-contexts") return Promise.resolve(response(200, contexts));
+      if (url.endsWith("/rule-types") || url.endsWith("/taxonomies") || url.endsWith("/versions")) return Promise.resolve(response(200, []));
+      if (url.endsWith("/activities") && init?.method === "POST") return Promise.resolve(response(201, created));
+      if (url.endsWith("/activities")) return Promise.resolve(response(200, []));
+      throw new Error(`URL inesperada: ${url}`);
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    render(<AcademicRuleVersionPanel />);
+    await user.type(await screen.findByLabelText("Nome da AC"), "Monitoria");
+    await user.type(screen.getByLabelText("Carga horária da AC"), "30");
+    await user.click(screen.getByRole("button", { name: "Criar AC estrutural" }));
+    expect(await screen.findByText(/AC estrutural criada em DRAFT/)).toBeInTheDocument();
+    const call = fetchMock.mock.calls.find(([url, init]) => String(url).endsWith("/activities") && init?.method === "POST");
+    expect(call?.[0]).toBe("/sgi/api/academic/admin/courses/course-1/grades/grade-1/activities");
+    expect(JSON.parse(String((call?.[1] as RequestInit).body))).toEqual({ name: "Monitoria", required_hours: 30 });
+  });
+
   it("aprova AC e cria versão DRAFT com múltiplas Regras, Regra Global e taxonomia opcional", async () => {
     const user = userEvent.setup();
     const createdVersion = { activity_version_id: "version-draft", activity_id: "activity-1", version_number: 1, status: "DRAFT" as const, checksum: "b".repeat(64), effective_from: "2026-01-01T00:00:00Z", effective_to: null, state_version: 1 };
